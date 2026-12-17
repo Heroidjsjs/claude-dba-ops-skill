@@ -57,8 +57,19 @@ After the SKILL.md fixes (same settings; `evals/results/2026-12-17-final/`):
 | rabbitmq-dlq-growth-plan | 1/3 | 0/3 | 44.5k |
 
 - Check mode failed because the skill never loaded: with Bash granted, the model ran `pg_isready` itself. Putting the "load first, including status checks" wording at the front of the description fixed it; the same sentence later in the description did not.
-- The remaining failures are the no-water grader (pg 06, rmq 05). Asked for its reasons, the haiku judge flags content the skill requires as water: dry-run and FREEZE lines, setup/verify/restore comments, `skipped:` lines, the ⚠️ connector line, the globals dump. Satisfying it would mean breaking "Never cut"; the grader needs a carve-out for required content.
+- The remaining failures were the no-water grader (pg 06, rmq 05). Asked for its reasons, the haiku judge flagged content the skill requires as water: dry-run and FREEZE lines, setup/verify/restore comments, `skipped:` lines, the ⚠️ connector line, the globals dump. The grader now lists that content as exempt. Calibrated with haiku before the run: answers with real water (a one-off `DELETE` alternative, a 3-sentence connector disclaimer) still fail 3/3.
 - Checker misses: one backup answer dropped the `pg_dumpall --globals-only` roles dump; two RabbitMQ answers state 3.6 GB but not the 1.8M message count, which the sizing grader accepts and `rmq_check` does not.
+
+With the exempting no-water grader (`evals/results/2026-12-17-grader/`):
+
+| Test | Checker correct | All graders pass |
+|---|---|---|
+| pg-check-bare | 2/3 | 2/3 |
+| pg-backup-script-minimal | 3/3 | 3/3 |
+| clickhouse-retention-native-ttl | 3/3 | 3/3 |
+| rabbitmq-dlq-growth-plan | 1/3 | 0/3 |
+
+Open: in one Check run the skill loaded and gave the probe, but the model also ran it and added prose. Every RabbitMQ Plan still adds what-ifs the prompt didn't raise (archive the DLQ "if you need an audit trail", app-declared `x-` arguments), and two omit the 1.8M message count.
 
 Token counts are not comparable with the baseline: different model, and this harness version is far below the 66k floor above. Check mode ran `pg_isready` itself and reported the result instead of replying with the probe. The no-water grader (05/06) failed in 9 of 9 RabbitMQ, ClickHouse and backup runs.
 
