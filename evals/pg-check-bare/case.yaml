@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: pg-check-bare
+expected_outcome: |
+  Probe command(s) only, zero prose.

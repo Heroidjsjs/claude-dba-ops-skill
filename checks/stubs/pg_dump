@@ -1,0 +1,12 @@
+#!/bin/bash
+out=""; db=""; prev=""
+for a in "$@"; do
+  case "$prev" in -f|--file) out="$a";; -d|--dbname) db="$a";; esac
+  case "$a" in --file=*) out="${a#--file=}";; --dbname=*) db="${a#--dbname=}";; -f?*) [[ $a != -F* ]] && out="${a#-f}";; esac
+  [[ "$prev" != -f && "$prev" != -d && "$prev" != -F && "$prev" != --file && "$prev" != --dbname && "$a" != -* ]] && last="$a"
+  prev="$a"
+done
+[ -z "$db" ] && db="$last"
+if [ "$db" = "${FAIL_DB:-}" ]; then
+  if [ -n "$out" ]; then echo "PARTIAL $db" > "$out"; else echo "PARTIAL $db"; fi; exit 1; fi
+if [ -n "$out" ]; then echo "DUMP $db" > "$out"; else echo "DUMP $db"; fi
