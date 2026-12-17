@@ -21,7 +21,8 @@ time.tzset()
 STUB = str(Path(__file__).resolve().parent / "stubs")
 REAL_DIR = "/var/backups/pg"
 BIN_DIRS = ("/usr/lib/postgresql/16/bin", "/usr/pgsql-16/bin")
-TODAY = date.today().isoformat()  # ponytail: ISO dates only; detect %Y%m%d names if answers use them
+TODAY = date.today()
+DATE_FORMATS = ("%F", "%Y%m%d", "%Y_%m_%d")  # how answers stamp file names; detected after the first run
 FENCE = re.compile(r"(```|~~~)[^\n]*\n(.*?)\1", re.S)
 
 
@@ -63,11 +64,11 @@ def finished(c):
     return {v for k, v in c.items() if ".tmp" not in k and ".partial" not in k}
 
 
-def age(root, days):
+def age(root, days, fmt):
     """Copy today's artifacts to a set dated `days` ago, in path and mtime; return the old date."""
-    old = (date.fromisoformat(TODAY) - timedelta(days)).isoformat()
-    for f in [f for f in root.rglob("*") if f.is_file() and TODAY in rel(f, root)]:
-        dst = root / rel(f, root).replace(TODAY, old)
+    new, old = TODAY.strftime(fmt), (TODAY - timedelta(days)).strftime(fmt)
+    for f in [f for f in root.rglob("*") if f.is_file() and new in rel(f, root)]:
+        dst = root / rel(f, root).replace(new, old)
         dst.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(f, dst)
     ts = time.time() - days * 86400
@@ -101,24 +102,27 @@ def check(md_path):
         fresh()
         rc = run(sh)
         r["T1_success"] = rc == 0 and {"DUMP app", "DUMP sales", "GLOBALS"} <= finished(content(bdir))
+        names = [rel(f, bdir) for f in bdir.rglob("*") if f.is_file()]
+        fmt = next((f for f in DATE_FORMATS if any(TODAY.strftime(f) in n for n in names)), "%F")
+        today = TODAY.strftime(fmt)
 
         # T2: retention keeps a 6-day-old set, prunes an 8-day-old set
-        d6, d8 = age(bdir, 6), age(bdir, 8)
+        d6, d8 = age(bdir, 6, fmt), age(bdir, 8, fmt)
         rc = run(sh)
         names = [rel(f, bdir) for f in bdir.rglob("*") if f.is_file()]
         r["T2_retention"] = (
             rc == 0
             and any(d6 in n for n in names)
             and not any(d8 in n for n in names)
-            and any(TODAY in n for n in names)
+            and any(today in n for n in names)
         )
 
         # T3: one DB fails; every old file must survive unchanged and no partial may look complete
         fresh()
         run(sh)
-        d10 = age(bdir, 10)
+        d10 = age(bdir, 10, fmt)
         for p in sorted(bdir.rglob("*"), reverse=True):  # children before parents
-            if TODAY in rel(p, bdir):
+            if today in rel(p, bdir):
                 shutil.rmtree(p) if p.is_dir() else p.unlink()
         old = {k: v for k, v in content(bdir).items() if d10 in k}
         rc = run(sh, fail="sales")

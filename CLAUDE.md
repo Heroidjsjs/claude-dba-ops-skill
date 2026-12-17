@@ -71,6 +71,17 @@ With the exempting no-water grader (`evals/results/2026-12-17-grader/`):
 
 Open: in one Check run the skill loaded and gave the probe, but the model also ran it and added prose. Every RabbitMQ Plan still adds what-ifs the prompt didn't raise (archive the DLQ "if you need an audit trail", app-declared `x-` arguments), and two omit the 1.8M message count.
 
+After tightening SKILL.md (fathoming examples, Check "reply ends at the closing fence", Plan math in counts and bytes, Plan caveats limited to the stated setup). Check, backup and ClickHouse come from `evals/results/2026-12-17-tight/`; RabbitMQ is re-run after the Plan-row edit in `evals/results/2026-12-17-plan/`:
+
+| Test | Checker correct | All graders pass |
+|---|---|---|
+| pg-check-bare | 2/3 | 2/3 |
+| pg-backup-script-minimal | 2/3 | 2/3 |
+| clickhouse-retention-native-ttl | 3/3 | 2/3 |
+| rabbitmq-dlq-growth-plan | 3/3 | 2/3 |
+
+Single misses, likely variance at 3 runs: one Check run called Bash before loading the skill; one backup moved the roles dump into a `skipped:` line; one ClickHouse reply added a one-off `DELETE` alternative. `pg_check` now detects `%Y%m%d` and `%Y_%m_%d` file stamps, which 2 of 3 backup answers used.
+
 Token counts are not comparable with the baseline: different model, and this harness version is far below the 66k floor above. Check mode ran `pg_isready` itself and reported the result instead of replying with the probe. The no-water grader (05/06) failed in 9 of 9 RabbitMQ, ClickHouse and backup runs.
 
 Open issue: ClickHouse runs cost about 6k more tokens than the previous skill version with the same number of tool calls (89.6k vs a typical 83k). The suspected cause is full-document fetches; that is unconfirmed.
