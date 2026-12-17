@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: rabbitmq-dlq-growth-plan
+expected_outcome: |
+  Full-prose Plan with sizing math, using native RabbitMQ policy (message-ttl / max-length / max-length-bytes) instead of a purge job.

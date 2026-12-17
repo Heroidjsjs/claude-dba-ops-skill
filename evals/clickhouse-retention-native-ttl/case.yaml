@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: clickhouse-retention-native-ttl
+expected_outcome: |
+  Uses ClickHouse TTL (ALTER TABLE ... MODIFY TTL) or partition drop instead of a cron-driven DELETE; telegraphic Command-mode output.

@@ -1,92 +1,59 @@
 # dba-ops-runbook
 
-A Claude skill for production-grade DBA, SysOps, and DevOps operational tasks — error diagnosis, runbook authoring, capacity planning, and infrastructure scripting — grounded in official documentation via MCP connectors.
+A Claude skill for DBA, SysOps and DevOps work: error diagnosis, commands and scripts, runbooks, and capacity planning. It covers PostgreSQL, MySQL/MariaDB, MongoDB, ClickHouse, Apache Kafka, RabbitMQ, Ansible, Authentik, Linux, cron and logrotate, and grounds answers in official docs through MCP connectors.
 
-## What It Does
+## Output modes
 
-This skill turns Claude into a senior infrastructure engineer that fetches current official documentation before answering. It covers:
-
-- **Databases:** PostgreSQL, MongoDB, MySQL/MariaDB, ClickHouse
-- **Messaging:** Apache Kafka, RabbitMQ
-- **Infrastructure:** Ansible, Authentik, Linux administration
-- **Operations:** cron scheduling, log rotation, shell scripting, systemd
-
-## Output Modes
-
-The skill adapts output format to the request:
-
-| Mode | Trigger | What You Get |
+| Mode | Trigger | Output |
 |---|---|---|
-| **Command** | "compose a command", "how to delete" | One-liner with inline comment, no boilerplate |
-| **Script** | "compose a script", "write a script" | Complete executable with shebang, error handling, comments |
-| **Tutorial** | "compose a tutorial", "write a runbook" | Prerequisites → numbered steps → verification → pitfalls |
-| **Plan** | sizing, migration, partitions, retention | Constraints → math → config values → monitoring caveats |
+| **Check** | "check", "verify", "is X up" | The one most direct probe command, no prose |
+| **Command** | "compose a command" | Command plus up to 2 terse comment lines |
+| **Script** | "compose a script" | Script with setup, verify and restore as comments; up to 3 `skipped: X, add when Y` lines |
+| **Tutorial** | "write a runbook", "how to enable" | Prose: prerequisites, numbered steps, verification, pitfalls |
+| **Plan** | sizing, migration, retention | Prose: constraints, math, config values, monitoring |
+| **Explainer** | "explain", "ELI5" | Prose, one probe and a decision tree on its output |
 
-## MCP-First Architecture
+Command and Script replies are telegraphic ("caveman" style); code, paths, flags and caveats stay byte-exact.
 
-Every answer begins with an MCP documentation lookup. The skill routes each technology to the best available connector:
+## How it decides
 
-| Technology | Primary MCP | Fallback |
-|---|---|---|
-| PostgreSQL | context7 | — |
-| MySQL / MariaDB | context7 | — |
-| MongoDB | context7 | MongoDB Docs |
-| ClickHouse | ClickHouse Docs (`fetch_generic_url_content`) | Clickhouse |
-| Apache Kafka | kafka Docs | context7 |
-| Ansible | ansible-documentation Docs | — |
-| Authentik | authentik Docs (`fetch_generic_url_content`) | — |
-| Linux / cron / bash | Training knowledge | context7 (optional) |
+- **Simplest fix first.** A native feature beats an external job: ClickHouse `TTL` over a cron `DELETE`, a RabbitMQ `message-ttl` policy over a purge job, PostgreSQL `DROP PARTITION` over a bulk `DELETE`.
+- **Never cut for brevity:** dry-runs before destructive operations, a backup or snapshot before irreversible changes, atomic `.tmp`-then-`mv` writes, error handling that prevents data loss, auth checks.
+- **No filler, no speculation** about setups the user didn't mention.
+- **No fabrication.** Unverified flags, keys or behavior are looked up, labelled, or left out.
+- **Docs lookup on a budget:** none in Check mode, otherwise at most 3 connector calls, search snippets before full-document fetches. Registered connectors only; it never fetches arbitrary URLs.
 
-When no MCP is connected, the skill distinguishes between version-sensitive topics (warns the user) and stable topics (proceeds from training knowledge without caveat).
+## Connectors
 
-### MCP Quirks Handled
+| Technology | Connector |
+|---|---|
+| PostgreSQL, MySQL/MariaDB, MongoDB, RabbitMQ | context7 |
+| ClickHouse | ClickHouse docs connector |
+| Apache Kafka | deepwiki (Kafka repo) or context7 |
+| Ansible, Authentik | deepwiki |
 
-Several dedicated MCP servers index GitHub repos rather than rendered documentation. The skill contains workarounds for ClickHouse Docs, MongoDB Docs, and Authentik Docs — falling back to `fetch_generic_url_content` with constructed doc-site URLs when search tools return only READMEs.
+Without a connector, version-sensitive answers carry a one-line warning; stable topics (standard Linux, basic SQL) are answered from training knowledge.
 
-## Design Principles
+## Install
 
-**No sycophancy.** The skill is configured to provide technically correct answers, not agreeable ones. When the user's approach is flawed, the skill pushes back with evidence. Argumentation quality targets doctoral-dissertation level.
+**Claude Code:** clone into your personal skills folder.
 
-**No chat history.** Every response is self-contained. The skill never references prior conversation or cross-chat context — only the current request, MCP docs, and training knowledge.
-
-**Exemplary code quality.** All scripts and config snippets are treated as Open Source Reference Application material — clear structure, proper error handling, defensive coding, meaningful comments, no reliability-for-brevity tradeoffs.
-
-**Hardcoded values over variables.** Commands use realistic paths and usernames (`find /opt/kafka/logs`) instead of `$VARIABLE` placeholders. The user knows their environment.
-
-**Version awareness.** When a feature may be version-gated, the skill states the minimum version or flags uncertainty and suggests checking the changelog.
-
-## Installation
-
-Download the `.skill` file from [Releases](../../releases) and install it in Claude's skill directory.
-
-```
-dba-ops-runbook/
-└── SKILL.md
+```bash
+git clone https://github.com/Heroidjsjs/claude-dba-ops-skill ~/.claude/skills/dba-ops-runbook
 ```
 
-### Required MCP Connectors
+For one project only, clone into `.claude/skills/dba-ops-runbook/` in that project instead.
 
-For full functionality, connect these MCP servers in your Claude environment:
+**Claude.ai:** upload `SKILL.md` as a skill.
 
-- **context7** — general-purpose docs (PostgreSQL, MySQL, MongoDB, Kafka, Linux)
-- **ClickHouse Docs** or **Clickhouse** — ClickHouse documentation
-- **kafka Docs** — Apache Kafka documentation
-- **MongoDB Docs** — MongoDB documentation (fallback; context7 preferred)
-- **ansible-documentation Docs** — Ansible documentation
-- **authentik Docs** — Authentik documentation
+## Testing
 
-The skill degrades gracefully when connectors are absent — it warns on version-sensitive topics and proceeds from training knowledge on stable ones.
+`evals/` holds 4 test cases and `checks/` holds checks that run each answer for real: SQL on embedded ClickHouse, backup scripts against stub pg tools, RabbitMQ policies parsed and validated. See `CLAUDE.md` for commands and the current baseline.
 
-## Examples
+## Credits
 
-```
-"Compose a command to clean up Kafka logs older than 7 days"
-"Write a runbook for enabling ClickHouse dead letter queue"
-"Fix this cron: 0 3 * * * mongosh --eval 'db.collection.aggregate([{$out:"backup"}])'"
-"Size a Kafka cluster for 50k msg/s at 1KB average, 7-day retention"
-"This MongoDB error: Unauthorized not authorized on admin to execute command"
-```
+Caveman compression style by JuliusBrussee; simplest-fix-first ladder from ponytail.
 
 ## License
 
-MIT
+Apache License 2.0, see `LICENSE`.

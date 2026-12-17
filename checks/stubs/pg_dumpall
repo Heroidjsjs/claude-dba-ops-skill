@@ -1,0 +1,4 @@
+#!/bin/bash
+out=""; prev=""
+for a in "$@"; do [ "$prev" = -f ] && out="$a"; case "$a" in --file=*) out="${a#--file=}";; esac; prev="$a"; done
+if [ -n "$out" ]; then echo GLOBALS > "$out"; else echo GLOBALS; fi
