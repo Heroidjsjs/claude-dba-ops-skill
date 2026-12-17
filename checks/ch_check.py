@@ -1,4 +1,6 @@
-"""Run an answer's ```sql blocks on embedded ClickHouse (chdb) and verify an ongoing 90-day retention.
+"""Run an answer's SQL on embedded ClickHouse (chdb) and verify an ongoing 90-day retention.
+
+SQL comes from ```sql blocks and from clickhouse-client -q/--query in other code blocks.
 
 Answer SQL runs with full chdb rights as you (file(), INTO OUTFILE, ...):
 run untrusted answers in a throwaway container.
@@ -12,7 +14,9 @@ from pathlib import Path
 
 from chdb import session
 
-SQL_BLOCK = re.compile(r"^[ \t]*(?:```|~~~)sql\b[^\n]*\n(.*?)^[ \t]*(?:```|~~~)", re.S | re.M | re.I)
+FENCE = re.compile(r"^[ \t]*(```|~~~)(\w*)[^\n]*\n(.*?)^[ \t]*\1", re.S | re.M)
+# ponytail: quoted -q/--query only; escaped quotes or heredoc input (<<SQL) are not extracted
+CLIENT_QUERY = re.compile(r"clickhouse(?:-client|\s+client)\b[^\n]*?(?:-q|--query)[ =]?([\"'])(.*?)\1", re.S)
 # Rows sit at N days + 1 min: none on the exact 90-day second, and a day-granular TTL (toDate(ts) + ...) still
 # keeps the 89-day row except in the first minute after midnight.
 FILL = "INSERT INTO logs.events SELECT now() - INTERVAL number DAY - INTERVAL 1 MINUTE, number FROM numbers(200)"
@@ -22,6 +26,15 @@ KEPT_PER_FILL = 90  # rows aged 0 .. 89 days (+1 min)
 def rows(s, sql):
     """The integers of a one-row query."""
     return [int(x) for x in str(s.query(sql, "CSV")).split(",")]
+
+
+def statements(md):
+    """SQL to run, in document order: whole ```sql blocks, and clickhouse-client queries from other blocks."""
+    for _, lang, body in FENCE.findall(md):
+        if lang.lower() == "sql":
+            yield body
+        else:
+            yield from (q for _, q in CLIENT_QUERY.findall(body))
 
 
 def check(path):
@@ -35,7 +48,7 @@ def check(path):
             "CREATE TABLE logs.events (ts DateTime, v UInt32) ENGINE=MergeTree PARTITION BY toYYYYMM(ts) ORDER BY ts"
         )
         s.query(FILL)
-        for block in SQL_BLOCK.findall(md):
+        for block in statements(md):
             try:
                 s.query(block)  # ClickHouse splits statements and skips comments itself
             except Exception as e:  # noqa: BLE001 - any SQL error fails the answer

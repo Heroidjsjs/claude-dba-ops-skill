@@ -22,7 +22,7 @@
 ## Commands
 
 ```bash
-pip install chdb ruff                    # once
+pip install chdb ruff                    # once; evals on Linux also need: apt install bubblewrap socat
 python3 checks/selftest.py               # checker sanity
 ruff check checks && ruff format --check checks   # lint; config in ruff.toml
 python3 checks/ch_check.py answer.md     # one answer; prints JSON with "correct"
@@ -37,5 +37,16 @@ claude plugin eval . --allow-tools Write,Edit,Bash   # evals, Claude Code v2.1.2
 | pg-backup-script-minimal | 3/3 | 527 | 71.5k |
 | clickhouse-retention-native-ttl | 3/3 | 220 | 89.6k |
 | rabbitmq-dlq-growth-plan | 3/3 | 923 | 77.4k |
+
+Re-run 2026-12-17 with the stricter checks (eval default model claude-sonnet-5-5, `--ablation none`, 3 runs per test; answers and `run.json.gz` in `evals/results/2026-12-17/`):
+
+| Test | Checker correct | All graders pass | Session tokens |
+|---|---|---|---|
+| pg-check-bare | 0/3 | 0/3 | 39.0k |
+| pg-backup-script-minimal | 3/3 | 0/3 | 43.2k |
+| clickhouse-retention-native-ttl | 3/3 | 0/3 | 42.6k |
+| rabbitmq-dlq-growth-plan | 2/3 | 0/3 | 44.6k |
+
+Token counts are not comparable with the baseline: different model, and this harness version is far below the 66k floor above. Check mode ran `pg_isready` itself and reported the result instead of replying with the probe. The no-water grader (05/06) failed in 9 of 9 RabbitMQ, ClickHouse and backup runs.
 
 Open issue: ClickHouse runs cost about 6k more tokens than the previous skill version with the same number of tool calls (89.6k vs a typical 83k). The suspected cause is full-document fetches; that is unconfirmed.
