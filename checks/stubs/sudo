@@ -1,0 +1,7 @@
+#!/bin/bash
+# Test stub: drop sudo's options and run the command as-is, so `sudo -u postgres pg_dump` still hits the stubs.
+while [[ ${1:-} == -* ]]; do
+  case $1 in -u|-g|--user|--group|-[!-]*[ug]) shift;; esac
+  shift
+done
+exec "$@"

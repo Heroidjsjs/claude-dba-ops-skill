@@ -1,0 +1,3 @@
+#!/bin/bash
+# Test stub: report the postgres user, so "run as postgres" guards pass; anything else goes to the real id.
+case "$*" in -un | -nu | "-u -n" | "-n -u") echo postgres ;; *) exec /usr/bin/id "$@" ;; esac
