@@ -8,7 +8,7 @@
 - `evals/<case>/`: test cases in the `claude plugin eval` layout (prompt.md, case.yaml, graders/).
 - `checks/`: correctness checks that run an answer instead of grading it by eye.
   - `ch_check.py` runs the answer's SQL on embedded ClickHouse (chdb).
-  - `pg_check.py` runs a backup script against `checks/stubs/` through success, 7-day retention and failure paths. It rewrites the literal `/var/backups/pg` to a temp dir and pg binary paths (and `sudo`) to the stubs, but the script still runs as you: run untrusted answers in a throwaway container. The same goes for `ch_check.py`, whose SQL can reach host files through chdb.
+  - `pg_check.py` runs a backup script against `checks/stubs/` through success, 7-day retention and failure paths. It rewrites the literal `/var/backups/pg` to a temp dir and pg binary paths (and `sudo`, `id -un`) to the stubs, but the script still runs as you: run untrusted answers in a throwaway container. The same goes for `ch_check.py`, whose SQL can reach host files through chdb.
   - `rmq_check.py` parses `rabbitmqctl set_policy` and validates keys, values and sizing math.
   - `chk_check.py` checks that a Check-mode answer is a probe only.
   - `selftest.py` makes every checker pass `known-good/` and fail `known-bad/`. Run it after editing a checker. Fixtures are named `<checker>[_case].md` (`known-bad/pg_prune_first.md` runs through `pg_check.py`); add one per checker fix.
@@ -81,6 +81,20 @@ After tightening SKILL.md (fathoming examples, Check "reply ends at the closing 
 | rabbitmq-dlq-growth-plan | 3/3 | 2/3 |
 
 Single misses, likely variance at 3 runs: one Check run called Bash before loading the skill; one backup moved the roles dump into a `skipped:` line; one ClickHouse reply added a one-off `DELETE` alternative. `pg_check` now detects `%Y%m%d` and `%Y_%m_%d` file stamps, which 2 of 3 backup answers used.
+
+9 runs per test on the same SKILL.md (`evals/results/2026-12-17-x9/`), which showed the 3-run tables above were noisy:
+
+| Test | Checker correct | All graders pass | Session tokens |
+|---|---|---|---|
+| pg-check-bare | 9/9 | 7/9 | 41.8k |
+| pg-backup-script-minimal | 5/9 (6/9 with the `id` stub) | 8/9 | 43.6k |
+| clickhouse-retention-native-ttl | 9/9 | 9/9 | 42.7k |
+| rabbitmq-dlq-growth-plan | 8/9 | 0/9 | 44.9k |
+
+Diagnosed and fixed after it, not yet re-run:
+- Backup: 3/9 answers moved the roles dump into a `skipped:` line; "Never cut" now requires a complete restore set. One correct answer guarded with `id -un` = postgres and failed because checks run as root; `checks/stubs/id` fixes it.
+- RabbitMQ: every plan restated the prompt's inputs as constraints, and most added "if the app declares x-args…" or "if you need an audit trail…" branches or justified drop-head by naming reject-publish. The Plan row now asks for derived constraints, reasons without the rejected option, losses stated without remedies, and unknowns as a column in the verify command. A hand-edited answer in that style passed the unchanged grader 6/6 votes.
+- Check: all 9 answers were a bare `pg_isready` with no Bash call. Grader 01 failed 2 because the judge read the injected SKILL.md text in the trace as prose in the reply; it now judges the final reply and still fails a run that executes the probe.
 
 Token counts are not comparable with the baseline: different model, and this harness version is far below the 66k floor above. Check mode ran `pg_isready` itself and reported the result instead of replying with the probe. The no-water grader (05/06) failed in 9 of 9 RabbitMQ, ClickHouse and backup runs.
 

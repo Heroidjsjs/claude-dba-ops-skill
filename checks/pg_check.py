@@ -1,6 +1,6 @@
 """Run an answer's backup script against stub pg tools: success, 7-day retention and failure paths.
 
-Redirects only literal paths: /var/backups/pg to a temp dir, PG16 and /usr/bin pg binaries to ./stubs (sudo too).
+Redirects only literal paths: /var/backups/pg to a temp dir, PG16 and /usr/bin pg binaries to ./stubs (sudo and id too).
 The script still runs as you with your filesystem: run untrusted answers in a throwaway container.
 """
 
