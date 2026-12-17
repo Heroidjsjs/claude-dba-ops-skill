@@ -1,0 +1,7 @@
+line-length = 120
+extend-exclude = ["checks/known-*"]  # answer fixtures: ruff would reformat code blocks inside .md
+
+[lint]
+preview = true
+explicit-preview-rules = true  # only PLW1514 below is a preview rule
+select = ["E", "W", "F", "I", "B", "UP", "SIM", "RET", "N", "PTH123", "PLW1510", "PLW1514", "BLE", "D100"]

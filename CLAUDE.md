@@ -8,10 +8,10 @@
 - `evals/<case>/`: test cases in the `claude plugin eval` layout (prompt.md, case.yaml, graders/).
 - `checks/`: correctness checks that run an answer instead of grading it by eye.
   - `ch_check.py` runs the answer's SQL on embedded ClickHouse (chdb).
-  - `pg_check.py` runs a backup script against `checks/stubs/` through success, 7-day retention and failure paths. It rewrites `/var/backups/pg` and the PG16 bin paths to a temp dir, so it never touches a real host.
+  - `pg_check.py` runs a backup script against `checks/stubs/` through success, 7-day retention and failure paths. It rewrites the literal `/var/backups/pg` to a temp dir and pg binary paths (and `sudo`) to the stubs, but the script still runs as you: run untrusted answers in a throwaway container. The same goes for `ch_check.py`, whose SQL can reach host files through chdb.
   - `rmq_check.py` parses `rabbitmqctl set_policy` and validates keys, values and sizing math.
   - `chk_check.py` checks that a Check-mode answer is a probe only.
-  - `selftest.py` makes every checker pass `known-good/` and fail `known-bad/`. Run it after editing a checker.
+  - `selftest.py` makes every checker pass `known-good/` and fail `known-bad/`. Run it after editing a checker. Fixtures are named `<checker>[_case].md` (`known-bad/pg_prune_first.md` runs through `pg_check.py`); add one per checker fix.
 
 ## Editing SKILL.md
 
@@ -22,8 +22,9 @@
 ## Commands
 
 ```bash
-pip install chdb shellcheck-py           # once
+pip install chdb ruff                    # once
 python3 checks/selftest.py               # checker sanity
+ruff check checks && ruff format --check checks   # lint; config in ruff.toml
 python3 checks/ch_check.py answer.md     # one answer; prints JSON with "correct"
 claude plugin eval . --allow-tools Write,Edit,Bash   # evals, Claude Code v2.1.269+; real billed runs
 ```

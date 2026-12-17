@@ -1,16 +1,22 @@
-"""Each checker must pass its known-good answer and fail every known-bad one."""
-import json, os, subprocess, sys
-D = os.path.dirname(os.path.abspath(__file__))
-CASES = [("ch_check.py", "known-good/ch.md", True), ("ch_check.py", "known-bad/ch_syntax_error.md", False),
-         ("ch_check.py", "known-bad/ch_no_ttl.md", False),
-         ("pg_check.py", "known-good/pg.md", True), ("pg_check.py", "known-bad/pg_no_atomic_write.md", False),
-         ("rmq_check.py", "known-good/rmq.md", True), ("rmq_check.py", "known-bad/rmq_bad_overflow.md", False),
-         ("chk_check.py", "known-good/chk.md", True)]
+"""Each checker must pass every known-good answer and fail every known-bad one.
+
+Fixtures are named <checker>[_case].md: known-good/pg_sudo.md runs through pg_check.py.
+"""
+
+import json
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+D = Path(__file__).resolve().parent
 bad = 0
-for chk, md, want in CASES:
-    out = subprocess.run([sys.executable, "-I", os.path.join(D, chk), os.path.join(D, md)], capture_output=True, text=True)
-    got = json.loads(out.stdout.splitlines()[-1])["correct"] if out.stdout.strip() else None
-    ok = got is want
+for md in sorted(D.glob("known-*/*.md")):
+    chk, want = re.split(r"[_.]", md.name)[0] + "_check.py", md.parent.name == "known-good"
+    out = subprocess.run([sys.executable, "-I", D / chk, md], stdout=subprocess.PIPE, text=True, check=False)
+    res = json.loads(out.stdout.splitlines()[-1]) if out.stdout.strip() else {}
+    ok = res.get("correct") is want and "crash" not in res  # a crash is never a pass
     bad += not ok
-    print(f"{'ok  ' if ok else 'FAIL'} {chk:13} {md:34} correct={got} want={want}")
+    err = "".join(f"  {k}={res[k]}" for k in ("error", "crash") if k in res)
+    print(f"{'ok  ' if ok else 'FAIL'} {chk:13} {md.relative_to(D)!s:40} correct={res.get('correct')} want={want}{err}")
 sys.exit(bad)

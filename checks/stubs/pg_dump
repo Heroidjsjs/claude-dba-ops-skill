@@ -2,7 +2,7 @@
 out=""; db=""; prev=""
 for a in "$@"; do
   case "$prev" in -f|--file) out="$a";; -d|--dbname) db="$a";; esac
-  case "$a" in --file=*) out="${a#--file=}";; --dbname=*) db="${a#--dbname=}";; -f?*) [[ $a != -F* ]] && out="${a#-f}";; esac
+  case "$a" in --file=*) out="${a#--file=}";; --dbname=*) db="${a#--dbname=}";; -f?*) out="${a#-f}";; esac
   [[ "$prev" != -f && "$prev" != -d && "$prev" != -F && "$prev" != --file && "$prev" != --dbname && "$a" != -* ]] && last="$a"
   prev="$a"
 done
