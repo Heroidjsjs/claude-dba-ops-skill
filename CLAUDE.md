@@ -27,6 +27,7 @@ python3 checks/selftest.py               # checker sanity
 ruff check checks && ruff format --check checks   # lint; config in ruff.toml
 python3 checks/ch_check.py answer.md     # one answer; prints JSON with "correct"
 claude plugin eval . --allow-tools Write,Edit,Bash   # evals, Claude Code v2.1.269+; real billed runs
+./package.sh                             # dist/dba-ops-runbook.zip for claude.ai plugin upload; fails if the description is over 1024 chars
 ```
 
 ## Baseline (Dec 2026, 3 runs per test)
@@ -122,6 +123,8 @@ Final 9 runs per test (`evals/results/2026-12-17-x9f/`), previous full 9-run pas
 | rabbitmq-dlq-growth-plan | 9/9 (9/9) | 7/9 (3/9) | 47.5k |
 
 Open: 2/9 Check runs executed `pg_isready` before loading the skill (the model with Bash acts before reading the description's "load first"); backup misses are judge noise on scoped-retention (3), a 4th `skipped:` line or a dry-run line after the script (2), one water verdict. RabbitMQ costs ~2.3k more tokens per run than x9b (longer Plan row and example).
+
+Description shortened to 885 chars (claude.ai rejects over 1024; the "Load FIRST" opening kept). Check: 9 runs; others: 3 runs (`evals/results/2026-12-17-desc/`): skill loaded 18/18; all graders Check 7/9, ClickHouse 2/3, backup 3/3, RabbitMQ 1/3; checkers Check 7/9, others 9/9. RabbitMQ 1/3 vs 7/9 in x9f is within 3-run noise but unconfirmed.
 
 Token counts are not comparable with the baseline: different model, and this harness version is far below the 66k floor above. Check mode ran `pg_isready` itself and reported the result instead of replying with the probe. The no-water grader (05/06) failed in 9 of 9 RabbitMQ, ClickHouse and backup runs.
 
