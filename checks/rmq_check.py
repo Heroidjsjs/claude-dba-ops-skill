@@ -18,10 +18,13 @@ VALID = {
     "delivery-limit",
     "dead-letter-strategy",
 }
-OPTS = {"-p", "--vhost", "--priority", "--apply-to"}
+OPTS = {"-p", "--vhost", "--priority", "--apply-to", "-n", "--node", "-t", "--timeout"}  # options taking a value
 # rabbitmqctl on a code line (wrappers like sudo/kubectl exec ok; inline-code prose and comments skipped);
-# a quoted definition may span lines.
-CMD = re.compile(r"^[^\n#`]*?\brabbitmqctl\s+set_(?:operator_)?policy(?:\\\n|'[^']*'|[^\n'#])*", re.M)
+# global options may precede the subcommand (`rabbitmqctl -p prod set_policy`); a quoted definition may span lines.
+CMD = re.compile(
+    r"^[^\n#`]*?\brabbitmqctl(?:\s+-[^\s`]+(?:\s+(?!set_)[^\s`-]\S*)?)*\s+set_(?:operator_)?policy(?:\\\n|'[^']*'|[^\n'#])*",
+    re.M,
+)
 # RabbitMQ applies a policy where the pattern re.search-es the queue name.
 PATTERN_PROBES = (("orders.dlq", True), ("orders.dlqx", False), ("ordersXdlq", False), ("x.orders.dlq", False))
 # From the eval prompt: 5k msgs/min, 2 KB each, 6h outage, 200 GB disk.
@@ -32,13 +35,15 @@ SIX_HOURS_BYTES, DISK_BUDGET = 6 * 3600 * 1000 * MSG_PER_MS * MSG_BYTES, 100e9
 def parse(cmd):
     """Return (name, pattern, raw definition, options) of one set_policy command."""
     toks = shlex.split(cmd.replace("\\\n", " "), comments=True)
-    toks = toks[toks.index("rabbitmqctl") + 2 :]
+    toks = toks[toks.index("rabbitmqctl") + 1 :]
+    sub = next(i for i, t in enumerate(toks) if t.startswith("set_"))
+    toks = toks[:sub] + toks[sub + 1 :]
     toks = [x for t in toks for x in (t.split("=", 1) if t.startswith("--") and "=" in t else [t])]
     opts, pos, it = {}, [], iter(toks)
     for t in it:
         if t in OPTS:
             opts[t] = next(it)
-        else:
+        elif not t.startswith("-"):  # value-less flags like -q
             pos.append(t)
     return (*pos[:3], opts)
 

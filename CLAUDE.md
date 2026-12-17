@@ -47,6 +47,19 @@ Re-run 2026-12-17 with the stricter checks (eval default model claude-sonnet-5-5
 | clickhouse-retention-native-ttl | 3/3 | 0/3 | 42.6k |
 | rabbitmq-dlq-growth-plan | 2/3 | 0/3 | 44.6k |
 
+After the SKILL.md fixes (same settings; `evals/results/2026-12-17-final/`):
+
+| Test | Checker correct | All graders pass | Session tokens |
+|---|---|---|---|
+| pg-check-bare | 3/3 | 3/3 | 41.7k |
+| pg-backup-script-minimal | 2/3 | 0/3 | 43.6k |
+| clickhouse-retention-native-ttl | 3/3 | 3/3 | 42.5k |
+| rabbitmq-dlq-growth-plan | 1/3 | 0/3 | 44.5k |
+
+- Check mode failed because the skill never loaded: with Bash granted, the model ran `pg_isready` itself. Putting the "load first, including status checks" wording at the front of the description fixed it; the same sentence later in the description did not.
+- The remaining failures are the no-water grader (pg 06, rmq 05). Asked for its reasons, the haiku judge flags content the skill requires as water: dry-run and FREEZE lines, setup/verify/restore comments, `skipped:` lines, the ⚠️ connector line, the globals dump. Satisfying it would mean breaking "Never cut"; the grader needs a carve-out for required content.
+- Checker misses: one backup answer dropped the `pg_dumpall --globals-only` roles dump; two RabbitMQ answers state 3.6 GB but not the 1.8M message count, which the sizing grader accepts and `rmq_check` does not.
+
 Token counts are not comparable with the baseline: different model, and this harness version is far below the 66k floor above. Check mode ran `pg_isready` itself and reported the result instead of replying with the probe. The no-water grader (05/06) failed in 9 of 9 RabbitMQ, ClickHouse and backup runs.
 
 Open issue: ClickHouse runs cost about 6k more tokens than the previous skill version with the same number of tool calls (89.6k vs a typical 83k). The suspected cause is full-document fetches; that is unconfirmed.
