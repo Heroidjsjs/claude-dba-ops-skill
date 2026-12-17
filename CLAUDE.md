@@ -91,10 +91,21 @@ Single misses, likely variance at 3 runs: one Check run called Bash before loadi
 | clickhouse-retention-native-ttl | 9/9 | 9/9 | 42.7k |
 | rabbitmq-dlq-growth-plan | 8/9 | 0/9 | 44.9k |
 
-Diagnosed and fixed after it, not yet re-run:
+Diagnosed and fixed after it, then verified with another 9 runs per test (see the next table):
 - Backup: 3/9 answers moved the roles dump into a `skipped:` line; "Never cut" now requires a complete restore set. One correct answer guarded with `id -un` = postgres and failed because checks run as root; `checks/stubs/id` fixes it.
 - RabbitMQ: every plan restated the prompt's inputs as constraints, and most added "if the app declares x-args…" or "if you need an audit trail…" branches or justified drop-head by naming reject-publish. The Plan row now asks for derived constraints, reasons without the rejected option, losses stated without remedies, and unknowns as a column in the verify command. A hand-edited answer in that style passed the unchanged grader 6/6 votes.
 - Check: all 9 answers were a bare `pg_isready` with no Bash call. Grader 01 failed 2 because the judge read the injected SKILL.md text in the trace as prose in the reply; it now judges the final reply and still fails a run that executes the probe.
+
+Verification, 9 runs per test after those fixes (`evals/results/2026-12-17-x9b/`), previous 9-run pass in brackets:
+
+| Test | Checker correct | All graders pass | Session tokens |
+|---|---|---|---|
+| pg-check-bare | 8/9 (9/9) | 8/9 (7/9) | 44.5k |
+| pg-backup-script-minimal | 9/9 (5/9) | 6/9 (8/9) | 43.8k |
+| clickhouse-retention-native-ttl | 9/9 (9/9) | 9/9 (9/9) | 42.9k |
+| rabbitmq-dlq-growth-plan | 9/9 (8/9) | 3/9 (0/9) | 45.2k |
+
+Remaining misses: RabbitMQ no-water 6/9. Backup scoped-retention 2/9, both when the prune `find` also deletes `*.tmp` (the judge counts that as outside the dump pattern), and short-tail 1/9 (cron line repeated after the script). One Check run executed `pg_isready` before loading the skill and said so.
 
 Token counts are not comparable with the baseline: different model, and this harness version is far below the 66k floor above. Check mode ran `pg_isready` itself and reported the result instead of replying with the probe. The no-water grader (05/06) failed in 9 of 9 RabbitMQ, ClickHouse and backup runs.
 
