@@ -107,6 +107,22 @@ Verification, 9 runs per test after those fixes (`evals/results/2026-12-17-x9b/`
 
 Remaining misses: RabbitMQ no-water 6/9. Backup scoped-retention 2/9, both when the prune `find` also deletes `*.tmp` (the judge counts that as outside the dump pattern), and short-tail 1/9 (cron line repeated after the script). One Check run executed `pg_isready` before loading the skill and said so.
 
+Next round, RabbitMQ no-water and the backup prune:
+- Rules saying what not to write didn't move RabbitMQ (2/9 after a third rewording). Asking the judge for reasons showed the same lines every time: x-args/other-policy precedence (even explaining an extra verify column), `drop-head` justified by naming `reject-publish`, invented scenarios ("after a weekend").
+- A one-line ✅/❌ Plan example under the Check example fixed it: no-water votes went from 32% to 96% PASS (9 runs). Two answers then got the outage math wrong (3.6M msgs for 5,000/min × 6 h); asking for each product written out fixed that (`evals/results/2026-12-17-x9e-rabbitmq-dlq-growth-plan/`: 8/9 all graders, checker 9/9).
+- Backup scoped-retention failures come from the judge, not the scripts: the skill text was elided in every backup run, and a correctly scoped prune that failed 3/3 in the harness passed 2/2 when judged directly.
+
+Final 9 runs per test (`evals/results/2026-12-17-x9f/`), previous full 9-run pass (x9b) in brackets:
+
+| Test | Checker correct | All graders pass | Session tokens |
+|---|---|---|---|
+| pg-check-bare | 7/9 (8/9) | 7/9 (8/9) | 49.7k |
+| pg-backup-script-minimal | 9/9 (9/9) | 5/9 (6/9) | 43.8k |
+| clickhouse-retention-native-ttl | 9/9 (9/9) | 9/9 (9/9) | 42.9k |
+| rabbitmq-dlq-growth-plan | 9/9 (9/9) | 7/9 (3/9) | 47.5k |
+
+Open: 2/9 Check runs executed `pg_isready` before loading the skill (the model with Bash acts before reading the description's "load first"); backup misses are judge noise on scoped-retention (3), a 4th `skipped:` line or a dry-run line after the script (2), one water verdict. RabbitMQ costs ~2.3k more tokens per run than x9b (longer Plan row and example).
+
 Token counts are not comparable with the baseline: different model, and this harness version is far below the 66k floor above. Check mode ran `pg_isready` itself and reported the result instead of replying with the probe. The no-water grader (05/06) failed in 9 of 9 RabbitMQ, ClickHouse and backup runs.
 
 Open issue: ClickHouse runs cost about 6k more tokens than the previous skill version with the same number of tool calls (89.6k vs a typical 83k). The suspected cause is full-document fetches; that is unconfirmed.
