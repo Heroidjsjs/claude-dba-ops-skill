@@ -4,6 +4,28 @@ A Claude skill for database and infrastructure work. Paste an error, ask for a c
 
 It covers PostgreSQL, MySQL/MariaDB, MongoDB, ClickHouse, Apache Kafka, RabbitMQ, Ansible, Authentik, Linux, cron and logrotate.
 
+## Requirements
+
+**To use the skill**
+- **Claude Code**, or **claude.ai with skills enabled** for your account or organization.
+- **Docs connectors (recommended).** Without them the skill still answers from training, and every version-specific answer carries the line `⚠️ No connector for [tech]; from training, may lag docs`. The skill calls these MCP servers by tool name, so connect them under these names:
+
+  | Connector | Tools the skill calls | Used for |
+  |---|---|---|
+  | context7 | `resolve-library-id`, `query-docs` | PostgreSQL, MySQL/MariaDB, MongoDB, RabbitMQ, Kafka |
+  | ClickHouse docs | `search_ClickHouse_documentation`, `fetch_ClickHouse_documentation`, `search_ClickHouse_code` | ClickHouse |
+  | deepwiki | `ask_question`, `read_wiki_structure` | Kafka, Ansible, Authentik, MongoDB fallback |
+
+- **No shell access needed.** The skill writes commands for you to run. In Check mode it replies with the probe and does not run it.
+
+**To upload to claude.ai**
+- The `description` in `SKILL.md` must be at most 1024 characters, or the upload is rejected.
+- A plugin upload needs a `.claude-plugin/plugin.json` manifest. `./package.sh` builds a valid zip and checks the description length. It needs bash and Python 3.
+
+**To run the tests** (only if you change the skill)
+- Python 3 (tested on 3.13) with `chdb` and `ruff`: `pip install chdb ruff`.
+- For the evals: Claude Code v2.1.269 or later, and on Linux `bubblewrap` and `socat` (the eval sandbox refuses to run without them). Eval runs are billed: about $5 for 9 runs of each of the 4 tests.
+
 ## Install
 
 **Claude Code:** clone into your personal skills folder.
@@ -14,7 +36,7 @@ git clone https://github.com/Heroidjsjs/claude-dba-ops-skill ~/.claude/skills/db
 
 To use it in one project only, clone into `.claude/skills/dba-ops-runbook/` in that project.
 
-**Claude.ai:** upload `SKILL.md` as a skill.
+**Claude.ai:** upload `SKILL.md` as a skill, or run `./package.sh` and upload `dist/dba-ops-runbook.zip` as a plugin.
 
 ## What you get
 
